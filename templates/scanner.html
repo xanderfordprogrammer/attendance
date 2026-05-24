@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}QR Scanner — QR Attend{% endblock %}
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js"></script>
+{% endblock %}
+{% block body %}
+<nav class="nav">
+  <a href="/admin" class="nav-brand">
+    <div class="logo">QA</div>
+    <span>QR Attend</span>
+  </a>
+  <div class="nav-actions">
+    <a href="/admin" class="btn btn-secondary btn-sm">← Dashboard</a>
+    <button class="btn btn-secondary btn-sm" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<div style="max-width:860px;margin:0 auto;padding:32px 20px;">
+  <div class="page-header fade-up">
+    <div>
+      <h2>QR Scanner</h2>
+      <p>Point camera at student's QR code to mark attendance.</p>
+    </div>
+  </div>
+
+  <!-- Session selector -->
+  <div class="card fade-up mb-3" id="session-setup">
+    <h3 style="margin-bottom:16px;">Select Active Session</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <select id="session-select" style="flex:1;min-width:200px;padding:11px 16px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--font-body);outline:none;">
+        <option value="">— Select a session —</option>
+      </select>
+      <button class="btn btn-primary" onclick="startScanner()">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+        Start Scanning
+      </button>
+    </div>
+    <p id="active-session-badge" style="margin-top:12px;font-size:.85rem;color:var(--text3);"></p>
+  </div>
+
+  <!-- Scanner UI -->
+  <div id="scanner-ui" class="hidden fade-up">
+    <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+      <div style="flex:1;min-width:280px;">
+        <div id="scanner-video-container">
+          <video id="scanner-video" autoplay playsinline muted style="width:100%;display:block;border-radius:calc(var(--r2) - 2px);"></video>
+          <div class="scan-overlay">
+            <div class="scan-frame">
+              <span></span>
+              <div class="scan-line"></div>
+            </div>
+          </div>
+        </div>
+        <canvas id="scanner-canvas" style="display:none;"></canvas>
+        <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;">
+          <button class="btn btn-danger btn-sm" onclick="stopScanner()">Stop Camera</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleCamera()">Flip Camera</button>
+        </div>
+      </div>
+
+      <div style="flex:1;min-width:260px;">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+            <div style="width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.5s infinite;"></div>
+            <span style="font-weight:600;font-size:.9rem;" id="scanner-status">Scanning…</span>
+          </div>
+          <p style="font-size:.85rem;color:var(--text3);" id="session-display">Session: —</p>
+        </div>
+        <style>@keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }</style>
+
+        <div id="scan-result-area"></div>
+
+        <div class="card" style="margin-top:16px;" id="scan-log-card">
+          <h3 style="margin-bottom:14px;font-size:.95rem;">Scan Log <span id="scan-count" style="color:var(--text3);font-weight:400;font-size:.8rem;"></span></h3>
+          <div id="scan-log" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+            <p style="color:var(--text3);font-size:.85rem;">No scans yet.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+#scanner-video-container { background: #000; border-radius: var(--r2); }
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+let scannerActive = false;
+let videoStream = null;
+let animFrame = null;
+let selectedSession = null;
+let scannedLog = [];
+let facingMode = 'environment'; // back camera
+let lastScanTime = 0;
+
+async function init() {
+  const user = await checkAuth('admin');
+  if (!user) return;
+  await loadSessions();
+}
+
+async function loadSessions() {
+  const data = await api.get('/api/sessions');
+  const sel = document.getElementById('session-select');
+  const active = data.filter(s => s.is_active);
+  const closed = data.filter(s => !s.is_active);
+
+  sel.innerHTML = '<option value="">— Select a session —</option>';
+  if (active.length) {
+    const g = document.createElement('optgroup');
+    g.label = 'Active';
+    active.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.session_id; o.textContent = s.name;
+      o.selected = true;
+      g.appendChild(o);
+    });
+    sel.appendChild(g);
+  }
+  if (closed.length) {
+    const g = document.createElement('optgroup');
+    g.label = 'Closed';
+    closed.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.session_id; o.textContent = s.name;
+      g.appendChild(o);
+    });
+    sel.appendChild(g);
+  }
+
+  const badge = document.getElementById('active-session-badge');
+  if (active.length) {
+    badge.innerHTML = `<span class="badge badge-green">Active: ${escHtml(active[0].name)}</span>`;
+    sel.value = active[0].session_id;
+  } else {
+    badge.innerHTML = '<span style="color:var(--yellow);">⚠ No active session. Create one in the dashboard first.</span>';
+  }
+}
+
+async function startScanner() {
+  const sid = document.getElementById('session-select').value;
+  if (!sid) return toast('error', 'Select a session', 'Choose a session first.');
+  selectedSession = sid;
+
+  const sel = document.getElementById('session-select');
+  const sessionName = sel.options[sel.selectedIndex].text;
+  document.getElementById('session-display').textContent = 'Session: ' + sessionName;
+
+  document.getElementById('session-setup').classList.add('hidden');
+  document.getElementById('scanner-ui').classList.remove('hidden');
+
+  await startCamera();
+}
+
+async function startCamera() {
+  try {
+    if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+    videoStream = stream;
+    const video = document.getElementById('scanner-video');
+    video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      video.play();
+      scannerActive = true;
+      scanFrame();
+    };
+  } catch (err) {
+    toast('error', 'Camera error', 'Could not access camera: ' + err.message);
+  }
+}
+
+function toggleCamera() {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  startCamera();
+}
+
+function stopScanner() {
+  scannerActive = false;
+  if (videoStream) videoStream.getTracks().forEach(t => t.stop());
+  if (animFrame) cancelAnimationFrame(animFrame);
+  document.getElementById('session-setup').classList.remove('hidden');
+  document.getElementById('scanner-ui').classList.add('hidden');
+}
+
+function scanFrame() {
+  if (!scannerActive) return;
+  const video = document.getElementById('scanner-video');
+  const canvas = document.getElementById('scanner-canvas');
+
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+    if (code) {
+      const now = Date.now();
+      if (now - lastScanTime > 2000) { // debounce 2s
+        lastScanTime = now;
+        processQR(code.data);
+      }
+    }
+  }
+  animFrame = requestAnimationFrame(scanFrame);
+}
+
+async function processQR(rawData) {
+  document.getElementById('scanner-status').textContent = 'Processing…';
+  const { ok, status, data } = await api.post('/api/scan', {
+    qr_data: rawData,
+    session_id: selectedSession
+  });
+
+  const area = document.getElementById('scan-result-area');
+
+  if (ok && data.success) {
+    area.innerHTML = `
+      <div class="scan-result success">
+        <div class="scan-result-icon">✅</div>
+        <div>
+          <div class="scan-result-name">${escHtml(data.name)}</div>
+          <div class="scan-result-detail">ID: ${escHtml(data.uid)} · Time: ${data.time_in}</div>
+        </div>
+      </div>`;
+    addLog('success', data.name, data.uid, data.time_in);
+    toast('success', 'Attendance marked!', `${data.name} — ${data.time_in}`);
+  } else if (status === 409) {
+    area.innerHTML = `
+      <div class="scan-result warn">
+        <div class="scan-result-icon">⚠️</div>
+        <div>
+          <div class="scan-result-name">${escHtml(data.message || 'Already marked')}</div>
+          <div class="scan-result-detail">Checked in at ${data.time_in || ''}</div>
+        </div>
+      </div>`;
+    toast('info', 'Already present', data.message);
+  } else {
+    area.innerHTML = `
+      <div class="scan-result error">
+        <div class="scan-result-icon">❌</div>
+        <div>
+          <div class="scan-result-name">Scan Failed</div>
+          <div class="scan-result-detail">${escHtml(data.error || 'Unknown error')}</div>
+        </div>
+      </div>`;
+    toast('error', 'Scan failed', data.error);
+  }
+
+  document.getElementById('scanner-status').textContent = 'Scanning…';
+  setTimeout(() => area.innerHTML = '', 4000);
+}
+
+function addLog(type, name, uid, time) {
+  scannedLog.unshift({ type, name, uid, time });
+  const log = document.getElementById('scan-log');
+  document.getElementById('scan-count').textContent = `(${scannedLog.length})`;
+  log.innerHTML = scannedLog.map(e => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--green);">
+      <div>
+        <span style="font-weight:600;font-size:.875rem;color:var(--text)">${escHtml(e.name)}</span>
+        <span style="font-size:.75rem;color:var(--text3);margin-left:6px;">${escHtml(e.uid)}</span>
+      </div>
+      <span style="font-size:.8rem;color:var(--green)">${e.time}</span>
+    </div>`).join('');
+}
+
+init();
+</script>
+{% endblock %}

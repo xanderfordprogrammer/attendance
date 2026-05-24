@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — QR Attend{% endblock %}
+{% block body %}
+<nav class="nav">
+  <a href="/admin" class="nav-brand">
+    <div class="logo">QA</div>
+    <span>QR Attend</span>
+    <span class="badge badge-purple" style="margin-left:6px;font-size:.65rem;">Admin</span>
+  </a>
+  <div class="nav-actions">
+    <span id="nav-name" style="color:var(--text2);font-size:.875rem;"></span>
+    <a href="/scanner" class="btn btn-primary btn-sm">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+      Open Scanner
+    </a>
+    <button class="btn btn-secondary btn-sm" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <div class="sidebar">
+    <div class="sidebar-section">Admin</div>
+    <div class="sidebar-nav">
+      <button class="sidebar-link active" onclick="showSection('overview')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Overview
+      </button>
+      <button class="sidebar-link" onclick="showSection('sessions')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Sessions
+      </button>
+      <button class="sidebar-link" onclick="showSection('attendance')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        Attendance
+      </button>
+      <button class="sidebar-link" onclick="showSection('users')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+        Users
+      </button>
+    </div>
+    <div class="sidebar-section" style="margin-top:16px;">Scanner</div>
+    <div class="sidebar-nav">
+      <a href="/scanner" class="sidebar-link">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/></svg>
+        QR Scanner
+      </a>
+    </div>
+  </div>
+
+  <div class="main-content">
+
+    <!-- Overview -->
+    <div id="section-overview" class="fade-up">
+      <div class="page-header">
+        <div><h2>Overview</h2><p>Today's attendance summary.</p></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadStats()">Refresh</button>
+      </div>
+
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-label">Total Students</div><div class="stat-value" id="stat-users">—</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-label">Present Today</div><div class="stat-value text-green" id="stat-today">—</div></div>
+        <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-label">Total Sessions</div><div class="stat-value" id="stat-sessions">—</div></div>
+        <div class="stat-card"><div class="stat-icon">🟢</div><div class="stat-label">Active Session</div><div class="stat-value text-accent" id="stat-active" style="font-size:1rem;margin-top:4px;">—</div></div>
+      </div>
+
+      <!-- Create Session -->
+      <div class="card fade-up-2" style="max-width:520px;">
+        <h3 style="margin-bottom:16px;">Create Attendance Session</h3>
+        <p style="margin-bottom:16px;">Start a new session (closes any active one).</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input type="text" id="session-name" placeholder="e.g. BSIT101 - Morning Class" style="flex:1;min-width:200px;padding:11px 16px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:var(--font-body);outline:none;">
+          <button class="btn btn-primary" onclick="createSession()">Start Session</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sessions -->
+    <div id="section-sessions" class="hidden">
+      <div class="page-header">
+        <div><h2>Sessions</h2><p>Manage attendance sessions.</p></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadSessions()">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Session Name</th><th>Created</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="sessions-body"><tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text3);">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Attendance Records -->
+    <div id="section-attendance" class="hidden">
+      <div class="page-header">
+        <div><h2>Attendance Records</h2><p>Search, filter and export.</p></div>
+        <button class="btn btn-success btn-sm" onclick="exportAttendance()">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
+      </div>
+      <div class="filters">
+        <input type="date" id="filter-date" onchange="loadAttendance()">
+        <input type="text" id="filter-search" placeholder="Search name or ID…" oninput="loadAttendance()">
+        <button class="btn btn-secondary btn-sm" onclick="clearFilters()">Clear</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>ID</th><th>Session</th><th>Date</th><th>Time In</th></tr></thead>
+          <tbody id="attendance-body"><tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="attendance-count" style="margin-top:12px;color:var(--text3);font-size:.85rem;"></p>
+    </div>
+
+    <!-- Users -->
+    <div id="section-users" class="hidden">
+      <div class="page-header">
+        <div><h2>Registered Users</h2><p>All students and staff.</p></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadUsers()">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>ID</th><th>Email</th><th>Role</th><th>Joined</th><th>Attended</th></tr></thead>
+          <tbody id="users-body"><tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const allSections = ['overview','sessions','attendance','users'];
+
+function showSection(name) {
+  allSections.forEach(s => {
+    document.getElementById(`section-${s}`).classList.toggle('hidden', s !== name);
+  });
+  document.querySelectorAll('.sidebar-link').forEach((l,i) => {
+    l.classList.toggle('active', allSections[i] === name);
+  });
+  if (name === 'overview') loadStats();
+  if (name === 'sessions') loadSessions();
+  if (name === 'attendance') loadAttendance();
+  if (name === 'users') loadUsers();
+}
+
+async function init() {
+  const user = await checkAuth('admin');
+  if (!user) return;
+  document.getElementById('nav-name').textContent = user.name;
+  loadStats();
+}
+
+async function loadStats() {
+  const d = await api.get('/api/stats');
+  document.getElementById('stat-users').textContent = d.total_users;
+  document.getElementById('stat-today').textContent = d.today_count;
+  document.getElementById('stat-sessions').textContent = d.total_sessions;
+  document.getElementById('stat-active').textContent = d.active_session ? d.active_session.name : 'None';
+}
+
+async function createSession() {
+  const name = document.getElementById('session-name').value.trim();
+  if (!name) return toast('error', 'Name required', 'Enter a session name.');
+  const { ok, data } = await api.post('/api/sessions', { name });
+  if (ok) {
+    toast('success', 'Session started!', data.name);
+    document.getElementById('session-name').value = '';
+    loadStats();
+  } else toast('error', 'Error', data.error);
+}
+
+async function loadSessions() {
+  const data = await api.get('/api/sessions');
+  const tbody = document.getElementById('sessions-body');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text3);">No sessions yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(s => `
+    <tr>
+      <td style="font-weight:500;color:var(--text)">${escHtml(s.name)}</td>
+      <td style="color:var(--text3);font-size:.85rem;">${s.created_at}</td>
+      <td>${s.is_active ? '<span class="badge badge-green">Active</span>' : '<span class="badge" style="background:rgba(100,116,139,0.15);color:var(--text3);">Closed</span>'}</td>
+      <td>${s.is_active ? `<button class="btn btn-danger btn-sm" onclick="closeSession('${s.session_id}')">Close</button>` : '—'}</td>
+    </tr>`).join('');
+}
+
+async function closeSession(sid) {
+  if (!confirm('Close this session?')) return;
+  const { ok } = await api.post(`/api/sessions/${sid}/close`, {});
+  if (ok) { toast('info', 'Session closed'); loadSessions(); loadStats(); }
+}
+
+async function loadAttendance() {
+  const date   = document.getElementById('filter-date').value;
+  const search = document.getElementById('filter-search').value;
+  let url = '/api/attendance?';
+  if (date)   url += `date=${date}&`;
+  if (search) url += `search=${encodeURIComponent(search)}&`;
+  const data = await api.get(url);
+  const tbody = document.getElementById('attendance-body');
+  document.getElementById('attendance-count').textContent = `${data.length} record(s) found`;
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text3);">No records found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td><span style="font-weight:500;color:var(--text)">${escHtml(r.name)}</span></td>
+      <td style="color:var(--text3);font-family:monospace;">${escHtml(r.user_id)}</td>
+      <td>${escHtml(r.session)}</td>
+      <td>${r.date}</td>
+      <td><span class="text-green">${r.time_in}</span></td>
+    </tr>`).join('');
+}
+
+function clearFilters() {
+  document.getElementById('filter-date').value = '';
+  document.getElementById('filter-search').value = '';
+  loadAttendance();
+}
+
+function exportAttendance() {
+  const date = document.getElementById('filter-date').value;
+  window.location.href = `/api/attendance/export${date ? '?date='+date : ''}`;
+  toast('info', 'Exporting…', 'CSV will download shortly.');
+}
+
+async function loadUsers() {
+  const data = await api.get('/api/users');
+  const tbody = document.getElementById('users-body');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No users yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(u => `
+    <tr>
+      <td><span style="font-weight:500;color:var(--text)">${escHtml(u.name)}</span></td>
+      <td style="color:var(--text3);font-family:monospace;">${escHtml(u.user_id)}</td>
+      <td style="color:var(--text2);font-size:.875rem;">${escHtml(u.email)}</td>
+      <td><span class="tag ${u.role === 'admin' ? 'tag-admin' : 'tag-user'}">${u.role}</span></td>
+      <td style="color:var(--text3);font-size:.875rem;">${u.joined}</td>
+      <td><span class="badge badge-blue">${u.attendance} ×</span></td>
+    </tr>`).join('');
+}
+
+init();
+</script>
+{% endblock %}

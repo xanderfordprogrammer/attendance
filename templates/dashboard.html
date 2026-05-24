@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard — QR Attend{% endblock %}
+{% block body %}
+<nav class="nav">
+  <a href="/dashboard" class="nav-brand">
+    <div class="logo">QA</div>
+    <span>QR Attend</span>
+  </a>
+  <div class="nav-actions">
+    <div class="nav-user">
+      <span id="nav-name" style="color:var(--accent)"></span>
+    </div>
+    <button class="btn btn-secondary btn-sm" onclick="logout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <div class="sidebar">
+    <div class="sidebar-section">Menu</div>
+    <div class="sidebar-nav">
+      <button class="sidebar-link active" onclick="showSection('qr')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 17h3v3h-3zM14 17h0M17 14h0"/></svg>
+        My QR Code
+      </button>
+      <button class="sidebar-link" onclick="showSection('attendance')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        My Attendance
+      </button>
+      <button class="sidebar-link" onclick="showSection('profile')">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Profile
+      </button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <!-- QR Code Section -->
+    <div id="section-qr" class="fade-up">
+      <div class="page-header">
+        <div>
+          <h2>My QR Code</h2>
+          <p>Show this to your teacher / admin to mark attendance.</p>
+        </div>
+        <button class="btn btn-primary" onclick="refreshQR()">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+          Refresh
+        </button>
+      </div>
+
+      <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:260px;">
+          <div class="card" style="text-align:center;">
+            <div id="qr-loading" style="padding:40px;color:var(--text3);">Generating your QR code…</div>
+            <div id="qr-display" class="hidden">
+              <div class="qr-box" style="margin:0 auto 20px;">
+                <img id="qr-img" src="" alt="QR Code">
+              </div>
+              <p id="qr-name" style="font-family:var(--font-head);font-weight:700;font-size:1.1rem;color:var(--text);"></p>
+              <p id="qr-uid" style="color:var(--text3);font-size:.85rem;margin-bottom:20px;"></p>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                <a id="qr-download" href="/api/qr/download" class="btn btn-primary btn-sm">
+                  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  Download PNG
+                </a>
+                <button class="btn btn-secondary btn-sm" onclick="saveToPhone()">
+                  <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  Save to Phone
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:1;min-width:260px;">
+          <div class="card fade-up-2">
+            <h3 style="margin-bottom:16px;">How It Works</h3>
+            <div style="display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;gap:12px;">
+                <div style="width:28px;height:28px;background:rgba(56,189,248,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--font-head);font-weight:700;font-size:.85rem;color:var(--accent);">1</div>
+                <div>
+                  <p style="color:var(--text);font-weight:500;">Open this page on your phone</p>
+                  <p style="font-size:.85rem;">Your QR code is always available here.</p>
+                </div>
+              </div>
+              <div style="display:flex;gap:12px;">
+                <div style="width:28px;height:28px;background:rgba(56,189,248,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--font-head);font-weight:700;font-size:.85rem;color:var(--accent);">2</div>
+                <div>
+                  <p style="color:var(--text);font-weight:500;">Show your screen to the admin</p>
+                  <p style="font-size:.85rem;">Admin scans it using the scanner page.</p>
+                </div>
+              </div>
+              <div style="display:flex;gap:12px;">
+                <div style="width:28px;height:28px;background:rgba(56,189,248,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--font-head);font-weight:700;font-size:.85rem;color:var(--accent);">3</div>
+                <div>
+                  <p style="color:var(--text);font-weight:500;">Attendance is recorded instantly</p>
+                  <p style="font-size:.85rem;">View your history in My Attendance.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Attendance History -->
+    <div id="section-attendance" class="hidden">
+      <div class="page-header">
+        <div><h2>My Attendance</h2><p>Your recent attendance records.</p></div>
+      </div>
+      <div class="table-wrap" id="attendance-table">
+        <table>
+          <thead><tr>
+            <th>Session</th><th>Date</th><th>Time In</th><th>Status</th>
+          </tr></thead>
+          <tbody id="attendance-body">
+            <tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text3);">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Profile -->
+    <div id="section-profile" class="hidden">
+      <div class="page-header">
+        <div><h2>My Profile</h2><p>Your account information.</p></div>
+      </div>
+      <div class="card" style="max-width:480px;" id="profile-card">
+        <p style="text-align:center;color:var(--text3);">Loading…</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+let currentUser = null;
+
+const sections = ['qr','attendance','profile'];
+function showSection(name) {
+  sections.forEach(s => {
+    document.getElementById(`section-${s}`).classList.toggle('hidden', s !== name);
+    document.querySelectorAll('.sidebar-link').forEach((l,i) => l.classList.toggle('active', ['qr','attendance','profile'][i] === name));
+  });
+  if (name === 'attendance') loadAttendance();
+  if (name === 'profile') loadProfile();
+}
+
+async function init() {
+  currentUser = await checkAuth();
+  if (!currentUser) return;
+  document.getElementById('nav-name').textContent = currentUser.name;
+  loadQR();
+}
+
+async function loadQR() {
+  try {
+    const data = await api.get('/api/qr/generate');
+    document.getElementById('qr-loading').classList.add('hidden');
+    document.getElementById('qr-display').classList.remove('hidden');
+    document.getElementById('qr-img').src = data.qr;
+    document.getElementById('qr-name').textContent = data.name;
+    document.getElementById('qr-uid').textContent = 'ID: ' + data.uid;
+  } catch { toast('error', 'Error', 'Could not load QR code.'); }
+}
+
+function refreshQR() { 
+  document.getElementById('qr-loading').classList.remove('hidden');
+  document.getElementById('qr-display').classList.add('hidden');
+  setTimeout(loadQR, 300);
+}
+
+function saveToPhone() {
+  const img = document.getElementById('qr-img').src;
+  const a = document.createElement('a');
+  a.href = img; a.download = 'my-attendance-qr.png'; a.click();
+  toast('info', 'Saving…', 'QR code will download to your device.');
+}
+
+async function loadAttendance() {
+  const data = await api.get('/api/my-attendance');
+  const tbody = document.getElementById('attendance-body');
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:40px;color:var(--text3);">No attendance records yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(r => `
+    <tr>
+      <td><span style="font-weight:500;color:var(--text)">${escHtml(r.session)}</span></td>
+      <td>${r.date}</td>
+      <td><span class="text-green">${r.time_in}</span></td>
+      <td><span class="badge badge-green">Present</span></td>
+    </tr>`).join('');
+}
+
+async function loadProfile() {
+  const u = currentUser;
+  document.getElementById('profile-card').innerHTML = `
+    <div style="text-align:center;margin-bottom:24px;">
+      <div style="width:64px;height:64px;background:rgba(56,189,248,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-family:var(--font-head);font-weight:800;font-size:1.4rem;color:var(--accent);">
+        ${u.name.charAt(0).toUpperCase()}
+      </div>
+      <h3>${escHtml(u.name)}</h3>
+      <span class="tag ${u.role === 'admin' ? 'tag-admin' : 'tag-user'}">${u.role}</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);">
+        <span style="color:var(--text3);font-size:.875rem;">ID</span>
+        <span style="font-weight:500;">${escHtml(u.user_id)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);">
+        <span style="color:var(--text3);font-size:.875rem;">Email</span>
+        <span style="font-weight:500;">${escHtml(u.email)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:12px 0;">
+        <span style="color:var(--text3);font-size:.875rem;">Joined</span>
+        <span style="font-weight:500;">${u.joined}</span>
+      </div>
+    </div>`;
+}
+
+init();
+</script>
+{% endblock %}
